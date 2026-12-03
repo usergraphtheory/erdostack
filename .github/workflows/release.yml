@@ -6,6 +6,8 @@ name: Release
 #   GitHub Release one self-contained archive, which is also what Gemini CLI installs from
 #   ClawHub        optional, only when the CLAWHUB_OWNER repository variable is set
 # Git-based hosts (skills CLI, gh skill, Claude Code, Codex, Copilot CLI, Cursor) read the tag itself.
+# The tag can come from "git push" or from publishing a release for it with GitHub's release form.
+# In the second case the release exists already, and the archive is attached to it.
 # Run it by hand (workflow_dispatch) for a dry run that verifies and builds without publishing.
 # One-time setup is described in docs/RELEASING.md.
 
@@ -133,11 +135,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz \
-            --repo "${GITHUB_REPOSITORY}" \
-            --title "erdostack ${GITHUB_REF_NAME}" \
-            --generate-notes \
-            --verify-tag
+          # A tag made with the release form arrives with its release already published:
+          # attach the archive to that release. Otherwise create the release here.
+          if gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/*.tar.gz \
+              --repo "${GITHUB_REPOSITORY}" \
+              --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/*.tar.gz \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "erdostack ${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --verify-tag
+          fi
 
   clawhub:
     name: Publish skills to ClawHub

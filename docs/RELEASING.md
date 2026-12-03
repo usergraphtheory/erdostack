@@ -28,12 +28,14 @@ git tag v0.1.0
 git push origin main v0.1.0
 ```
 
+The tag can also be made without a terminal. Once the release commit is on `main`, publish a release for `v0.1.0` with GitHub's "Draft a new release" form: new tag `v0.1.0`, target `main`, generated notes. The form creates a plain tag and no commit, and the tag starts the workflow in the same way.
+
 The `Release` workflow then:
 
 1. **Verifies.** The tag must equal the version in every manifest, at least one skill must exist, the tests must pass and both packages must build.
 2. **Publishes to npm** from the `npm` environment. By default this is a staged publish that a maintainer approves with 2FA on npmjs.com. Set the `NPM_PUBLISH_MODE` repository variable to `direct` to skip the approval step.
 3. **Publishes to PyPI** from the `pypi` environment.
-4. **Creates the GitHub release** with generated notes and one archive. That archive has `gemini-extension.json` at its root, because Gemini CLI installs from the release asset when there is one. Do not attach other assets to a release.
+4. **Creates the GitHub release** with generated notes and one archive, or attaches the archive to the release if the form already published one for the tag. That archive has `gemini-extension.json` at its root, because Gemini CLI installs from the release asset when there is one. Do not attach other assets to a release.
 5. **Publishes each skill to ClawHub** if the `CLAWHUB_OWNER` repository variable is set.
 
 To rehearse without publishing, run the workflow by hand from the Actions tab. A manual run verifies and builds and then stops.

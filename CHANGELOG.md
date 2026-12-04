@@ -4,6 +4,10 @@ Notable changes to erdostack. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Fixed
+
+- The release workflow's npm job. On the 0.1.0 tag it was refused by npm (`E401`): the Node setup step had written a token file for a token the job does not have, and npm sent that instead of using trusted publishing. The job no longer writes that file, it prints what npm logged about signing in when a publish fails, and the workflow can be run by hand to publish an existing tag to npm and nothing else. PyPI and the GitHub release were not affected.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

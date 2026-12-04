@@ -9,6 +9,8 @@ name: Release
 # The tag can come from "git push" or from publishing a release for it with GitHub's release form.
 # In the second case the release exists already, and the archive is attached to it.
 # Run it by hand (workflow_dispatch) for a dry run that verifies and builds without publishing.
+# Run it by hand with npm_tag set to an existing tag to publish that tag to npm and nothing else:
+# that is the way to repair an npm publish that failed after the tag went out.
 # One-time setup is described in docs/RELEASING.md.
 
 on:
@@ -16,6 +18,11 @@ on:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
+    inputs:
+      npm_tag:
+        description: "Publish this existing tag to npm only, for example v0.1.0. Leave empty for a dry run."
+        required: false
+        default: ""
 
 permissions: {}
 
@@ -32,6 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.npm_tag || github.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -41,8 +49,16 @@ jobs:
         with:
           python-version: "3.13"
       - name: Validate
+        env:
+          NPM_TAG: ${{ inputs.npm_tag }}
         run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          if [ -n "${NPM_TAG}" ]; then
+            case "${NPM_TAG}" in
+              v[0-9]*.[0-9]*.[0-9]*) ;;
+              *) echo "npm_tag must look like v0.1.0, got: ${NPM_TAG}"; exit 1 ;;
+            esac
+            node scripts/validate.mjs --require-skills --tag "${NPM_TAG}"
+          elif [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             node scripts/validate.mjs --require-skills --tag "${GITHUB_REF_NAME}"
           else
             node scripts/validate.mjs
@@ -58,7 +74,7 @@ jobs:
   npm:
     name: Publish to npm
     needs: verify
-    if: github.ref_type == 'tag'
+    if: (github.event_name == 'push' && github.ref_type == 'tag') || inputs.npm_tag != ''
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -67,11 +83,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.npm_tag || github.ref }}
           persist-credentials: false
+      # No registry-url here. With it, setup-node writes an .npmrc that points npm at a token
+      # (NODE_AUTH_TOKEN) which this job does not have, and npm sends that instead of using
+      # trusted publishing: the 0.1.0 tag run failed that way with E401.
       - uses: actions/setup-node@v7
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
       - name: Publish
         env:
@@ -87,11 +106,17 @@ jobs:
           else
             npm stage publish
           fi
+      - name: What npm logged about signing in, if the publish failed
+        if: failure()
+        run: |
+          # Request lines and the trusted-publishing exchange only: enough to tell a refused
+          # exchange from one that was never tried.
+          grep -h -i -E "oidc|trusted|http fetch|E401|E403|E404|ENEEDAUTH" "${HOME}"/.npm/_logs/*-debug-*.log | tail -n 60 || true
 
   pypi:
     name: Publish to PyPI
     needs: verify
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -113,7 +138,7 @@ jobs:
   github-release:
     name: Create the GitHub release
     needs: verify
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -152,7 +177,7 @@ jobs:
   clawhub:
     name: Publish skills to ClawHub
     needs: verify
-    if: github.ref_type == 'tag' && vars.CLAWHUB_OWNER != ''
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.CLAWHUB_OWNER != ''
     # The called workflow asks for id-token: write. A caller that grants less makes
     # GitHub reject the whole Release workflow at startup, even when this job is skipped.
     # Pinned to a commit so a change upstream cannot run here unreviewed.

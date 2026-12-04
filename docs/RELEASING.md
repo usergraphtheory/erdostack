@@ -40,6 +40,8 @@ The `Release` workflow then:
 
 To rehearse without publishing, run the workflow by hand from the Actions tab. A manual run verifies and builds and then stops.
 
+If the npm job fails after a tag is out, fix the cause on `main`, then run the workflow by hand from `main` with `npm_tag` set to the tag, for example `v0.1.0`. That run checks the tag out, verifies it and publishes it to npm. The other channels are left alone, so nothing is published twice.
+
 ## The case repository
 
 The eval cases live in a second repository, `erdostack/bench`, so that this one stays small enough to install from. It is a snapshot: the full `evals/` tree with every case and grader, `skills/` at the versions the saved reports name, an index of the cases and the recorded runs. A workflow there mirrors it to the Hugging Face dataset `erdostack/bench`.

@@ -4,7 +4,7 @@ Notable changes to erdostack. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-03
+## [0.1.0] - 2026-12-04
 
 ### Added
 
